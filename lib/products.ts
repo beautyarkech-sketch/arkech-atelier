@@ -19,9 +19,10 @@ export type Product = {
   sizes: string[];
   badge?: string;
   color?: string;
+  available?: boolean;
 };
 
-export const products: Product[] = [
+const allProducts: Product[] = [
   {
     slug: "tafukt-hoodie-grey-uomo",
     name: "Tafukt Completo Hoodie Grigio",
@@ -887,6 +888,7 @@ export const products: Product[] = [
     modelInfo: "La modella è alta 1,72 m e indossa la taglia S.",
     sizes: ["XS/S", "M/L", "XL"],
     badge: "HAUTE COUTURE",
+    available: false,
   },
   {
     slug: "abaya-rebirth-velluto-bordeaux",
@@ -944,7 +946,10 @@ export const products: Product[] = [
     modelInfo: "La modella è alta 1,72 m e indossa la taglia S.",
     sizes: ["S", "M", "L", "XL"],
     badge: "EDIZIONE LIMITATA",
+    available: false,
   },
 ];
+
+export const products: Product[] = allProducts.filter((p) => p.available !== false);
 
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
