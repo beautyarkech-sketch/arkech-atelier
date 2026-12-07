@@ -93,7 +93,7 @@ export default function Checkout() {
 
           <div className="success-actions-row">
             <a
-              href={`https://wa.me/393713477509?text=${whatsappConfirmLink}`}
+              href={`https://wa.me/393773658005?text=${whatsappConfirmLink}`}
               target="_blank"
               rel="noopener noreferrer"
               className="success-whatsapp-btn"

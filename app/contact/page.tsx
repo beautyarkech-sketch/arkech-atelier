@@ -15,6 +15,7 @@ import {
   Send,
   HelpCircle,
   PhoneCall,
+  MapPin,
 } from "lucide-react";
 
 export default function ContactPage() {
@@ -102,13 +103,13 @@ export default function ContactPage() {
                 </div>
 
                 <a
-                  href="https://wa.me/393713477509?text=Buongiorno%20Arkech%20Atelier,%20vorrei%20informazioni%20sulla%20Rebirth%20Collection..."
+                  href="https://wa.me/393773658005?text=Buongiorno%20Arkech%20Atelier,%20vorrei%20informazioni%20sulla%20Rebirth%20Collection..."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="vip-card-button"
                 >
                   <MessageCircle size={18} />
-                  <span>SCRIVICI SU WHATSAPP (+39 371 347 7509)</span>
+                  <span>SCRIVICI SU WHATSAPP (+39 377 365 8005)</span>
                   <ArrowRight size={16} />
                 </a>
 
@@ -132,16 +133,33 @@ export default function ContactPage() {
                   </div>
                   <div className="info-card-content">
                     <div className="email-line">
-                      <span className="email-label">Concierge &amp; Informazioni:</span>
-                      <a href="mailto:concierge@arkech-atelier.com" className="email-link">
-                        concierge@arkech-atelier.com
+                      <span className="email-label">Concierge, Ordini &amp; Informazioni:</span>
+                      <a href="mailto:info@arkechatelier.com" className="email-link">
+                        info@arkechatelier.com
                       </a>
                     </div>
-                    <div className="email-line">
-                      <span className="email-label">Ordini, Resi &amp; Spedizioni:</span>
-                      <a href="mailto:ordini@arkech-atelier.com" className="email-link">
-                        ordini@arkech-atelier.com
-                      </a>
+                  </div>
+                </div>
+
+                {/* Sede Legale & Dati Aziendali Box */}
+                <div className="contact-info-card">
+                  <div className="info-card-header">
+                    <div className="info-icon-badge">
+                      <MapPin size={18} />
+                    </div>
+                    <div>
+                      <h4 className="info-card-title">Sede Legale &amp; Dati Aziendali</h4>
+                      <p className="info-card-sub">Arkech di Ahmed Rabih</p>
+                    </div>
+                  </div>
+                  <div className="info-card-content schedule-list">
+                    <div className="schedule-row">
+                      <span className="schedule-day">Indirizzo:</span>
+                      <span className="schedule-hours">Vicolo Antonio Caccianiga 48, 31052 Maserada sul Piave (TV), Italia</span>
+                    </div>
+                    <div className="schedule-row">
+                      <span className="schedule-day">P.IVA:</span>
+                      <span className="schedule-hours">05447570267</span>
                     </div>
                   </div>
                 </div>
@@ -265,7 +283,7 @@ export default function ContactPage() {
                         INVIA UN ALTRO MESSAGGIO
                       </button>
                       <a
-                        href="https://wa.me/393713477509"
+                        href="https://wa.me/393773658005"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn-solid-wa"

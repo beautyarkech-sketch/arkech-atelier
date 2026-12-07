@@ -232,7 +232,7 @@ export default function CartPage() {
 
               {/* Direct WhatsApp Order */}
               <a
-                href={`https://wa.me/393713477509?text=${encodeURIComponent(
+                href={`https://wa.me/393773658005?text=${encodeURIComponent(
                   `Ciao Arkech Atelier! Vorrei confermare il mio ordine di ${count} capi per un totale di ${formatPrice(finalTotal)}. Potete assistermi?`
                 )}`}
                 target="_blank"

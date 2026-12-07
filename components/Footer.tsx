@@ -16,6 +16,7 @@ import {
   Phone,
   Clock,
   CreditCard,
+  MapPin,
 } from "lucide-react";
 
 export default function Footer() {
@@ -143,7 +144,7 @@ export default function Footer() {
 
           <div className="footer-direct-contact">
             <a
-              href="https://wa.me/393713477509"
+              href="https://wa.me/393773658005"
               target="_blank"
               rel="noopener noreferrer"
               className="footer-whatsapp-pill"
@@ -151,7 +152,7 @@ export default function Footer() {
               <MessageCircle size={16} />
               <div className="wa-pill-text">
                 <span className="wa-pill-label">CONCIERGE WHATSAPP VIP</span>
-                <strong className="wa-pill-num">+39 371 347 7509</strong>
+                <strong className="wa-pill-num">+39 377 365 8005</strong>
               </div>
             </a>
             <div className="footer-contact-item">
@@ -160,7 +161,13 @@ export default function Footer() {
             </div>
             <div className="footer-contact-item">
               <Mail size={14} className="gold-icon" />
-              <span>concierge@arkech-atelier.com</span>
+              <a href="mailto:info@arkechatelier.com" style={{ color: "inherit", textDecoration: "none" }}>
+                info@arkechatelier.com
+              </a>
+            </div>
+            <div className="footer-contact-item">
+              <MapPin size={14} className="gold-icon" style={{ flexShrink: 0 }} />
+              <span>Vicolo Antonio Caccianiga 48, 31052 Maserada sul Piave (TV), Italia</span>
             </div>
           </div>
         </div>
@@ -247,7 +254,7 @@ export default function Footer() {
       <div className="footer-sub-bottom">
         <div className="sub-bottom-inner">
           <p className="copyright-text">
-            &copy; {new Date().getFullYear()} <strong>ARKECH ATELIER</strong>. Tutti i diritti riservati. Made for you.
+            &copy; {new Date().getFullYear()} <strong>ARKECH ATELIER</strong> — Arkech di Ahmed Rabih • P.IVA: 05447570267 • Vicolo Antonio Caccianiga 48, 31052 Maserada sul Piave (TV), Italia. Tutti i diritti riservati.
           </p>
 
           <div className="sub-bottom-legal-links">
@@ -273,7 +280,7 @@ export default function Footer() {
               <span>Instagram</span>
             </a>
             <a
-              href="https://wa.me/393713477509"
+              href="https://wa.me/393773658005"
               target="_blank"
               rel="noopener noreferrer"
               className="sub-social-pill whatsapp"

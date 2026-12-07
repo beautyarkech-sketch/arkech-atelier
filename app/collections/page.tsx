@@ -96,10 +96,10 @@ function CollectionsContent() {
     activeFilter === "Tutti"
       ? products
       : activeFilter === "Uomo"
-      ? products.filter((p) => p.gender === "Uomo" || p.gender === "Unisex")
-      : activeFilter === "Donna"
-      ? products.filter((p) => p.gender === "Donna" || p.gender === "Unisex")
-      : products.filter((p) => p.category === activeFilter);
+        ? products.filter((p) => p.gender === "Uomo" || p.gender === "Unisex")
+        : activeFilter === "Donna"
+          ? products.filter((p) => p.gender === "Donna" || p.gender === "Unisex")
+          : products.filter((p) => p.category === activeFilter);
 
   return (
     <div className="collections-page-container">
@@ -117,9 +117,8 @@ function CollectionsContent() {
             <button
               key={filter}
               type="button"
-              className={`filter-pill ${
-                activeFilter === filter ? "active" : ""
-              }`}
+              className={`filter-pill ${activeFilter === filter ? "active" : ""
+                }`}
               onClick={() => setActiveFilter(filter)}
             >
               {filter}

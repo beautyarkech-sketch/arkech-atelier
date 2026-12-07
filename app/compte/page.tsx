@@ -51,12 +51,12 @@ export default function ComptePage() {
               Un consulente ARKECH ATELIER è a tua completa disposizione 7 giorni su 7 su WhatsApp.
             </p>
             <a
-              href="https://wa.me/393713477509"
+              href="https://wa.me/393773658005"
               target="_blank"
               rel="noopener noreferrer"
               style={{ fontSize: "12px", fontWeight: 600, color: "#1b4d3e", textDecoration: "underline" }}
             >
-              Scrivi su WhatsApp al +39 371 347 7509 &rarr;
+              Scrivi su WhatsApp al +39 377 365 8005 &rarr;
             </a>
           </div>
         </div>

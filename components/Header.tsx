@@ -573,12 +573,12 @@ export default function Header() {
               Not Made For Everyone. Made For You.
             </p>
             <a
-              href="https://wa.me/393713477509"
+              href="https://wa.me/393773658005"
               target="_blank"
               rel="noopener noreferrer"
               className="mobile-drawer-wa-btn"
             >
-              Assistenza WhatsApp: +39 371 347 7509
+              Assistenza WhatsApp: +39 377 365 8005
             </a>
           </div>
         </div>
