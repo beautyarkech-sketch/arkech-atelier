@@ -370,9 +370,35 @@ export async function findOrderByNumber(
   return orders.find((o) => o.number === orderNumber) || null;
 }
 
+export type ManagedProduct = Product & {
+  stock: number;
+  active: boolean;
+};
+
+const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
+let memProducts: ManagedProduct[] | null = null;
+
+function readLocalProducts(): ManagedProduct[] {
+  try {
+    if (fs.existsSync(PRODUCTS_FILE)) {
+      return JSON.parse(fs.readFileSync(PRODUCTS_FILE, "utf-8"));
+    }
+  } catch {}
+  if (memProducts) return memProducts;
+  return staticProducts.map((p) => ({ ...p, stock: 25, active: true }));
+}
+
+function writeLocalProducts(items: ManagedProduct[]) {
+  memProducts = items;
+  try {
+    ensureDir();
+    fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(items, null, 2), "utf-8");
+  } catch {}
+}
+
 export async function getAdminCatalog(): Promise<{
-  products: Array<Product & { stock: number; active: boolean }>;
-  storage: "database" | "static";
+  products: ManagedProduct[];
+  storage: "database" | "local";
 }> {
   try {
     const dbProducts = await withDbTimeout(
@@ -403,7 +429,168 @@ export async function getAdminCatalog(): Promise<{
   } catch {}
 
   return {
-    storage: "static",
-    products: staticProducts.map((p) => ({ ...p, stock: 25, active: true })),
+    storage: "local",
+    products: readLocalProducts(),
   };
+}
+
+export async function createProductRecord(
+  input: ManagedProduct
+): Promise<{ product: ManagedProduct; storage: "database" | "local" }> {
+  const clean: ManagedProduct = {
+    ...input,
+    slug: input.slug
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, ""),
+    price: Number(input.price) || 0,
+    stock: Number.isFinite(Number(input.stock)) ? Number(input.stock) : 25,
+    active: input.active !== false,
+    sizes:
+      Array.isArray(input.sizes) && input.sizes.length > 0
+        ? input.sizes
+        : ["S", "M", "L", "XL"],
+    gallery: input.gallery?.length ? input.gallery : [input.image],
+    thumbnails: input.thumbnails?.length ? input.thumbnails : [input.image],
+  };
+
+  try {
+    await withDbTimeout(
+      prisma.productRecord.create({
+        data: {
+          slug: clean.slug,
+          name: clean.name,
+          subtitle: clean.subtitle || null,
+          priceCents: Math.round(clean.price * 100),
+          category: clean.category,
+          gender: clean.gender,
+          collection: clean.collection,
+          color: clean.color || null,
+          image: clean.image,
+          description: clean.description,
+          sizes: clean.sizes,
+          badge: clean.badge || null,
+          stock: clean.stock,
+          active: clean.active,
+        },
+      }),
+      1500
+    );
+    return { product: clean, storage: "database" };
+  } catch {}
+
+  const list = readLocalProducts();
+  if (list.some((p) => p.slug === clean.slug)) {
+    clean.slug = `${clean.slug}-${Date.now().toString().slice(-4)}`;
+  }
+  writeLocalProducts([clean, ...list]);
+  return { product: clean, storage: "local" };
+}
+
+export async function updateProductRecord(
+  slug: string,
+  patch: Partial<ManagedProduct>
+): Promise<ManagedProduct | null> {
+  try {
+    const existing = await withDbTimeout(
+      prisma.productRecord.findUnique({ where: { slug } }),
+      1200
+    );
+    if (existing) {
+      const updated = await prisma.productRecord.update({
+        where: { slug },
+        data: {
+          name: patch.name ?? undefined,
+          subtitle: patch.subtitle !== undefined ? patch.subtitle || null : undefined,
+          priceCents:
+            patch.price !== undefined
+              ? Math.round(Number(patch.price) * 100)
+              : undefined,
+          category: patch.category ?? undefined,
+          gender: patch.gender ?? undefined,
+          collection: patch.collection ?? undefined,
+          color: patch.color !== undefined ? patch.color || null : undefined,
+          image: patch.image ?? undefined,
+          description: patch.description ?? undefined,
+          sizes: patch.sizes ?? undefined,
+          badge: patch.badge !== undefined ? patch.badge || null : undefined,
+          stock:
+            patch.stock !== undefined ? Number(patch.stock) : undefined,
+          active: patch.active !== undefined ? patch.active : undefined,
+        },
+      });
+      return {
+        slug: updated.slug,
+        name: updated.name,
+        subtitle: updated.subtitle || undefined,
+        price: updated.priceCents / 100,
+        category: updated.category as any,
+        gender: updated.gender as any,
+        collection: updated.collection,
+        color: updated.color || undefined,
+        image: updated.image,
+        description: updated.description,
+        sizes: updated.sizes,
+        badge: updated.badge || undefined,
+        stock: updated.stock,
+        active: updated.active,
+      };
+    }
+  } catch {}
+
+  const list = readLocalProducts();
+  const idx = list.findIndex((p) => p.slug === slug);
+  if (idx < 0) return null;
+  const merged: ManagedProduct = {
+    ...list[idx],
+    ...patch,
+    slug: list[idx].slug,
+    price:
+      patch.price !== undefined ? Number(patch.price) : list[idx].price,
+    stock:
+      patch.stock !== undefined ? Number(patch.stock) : list[idx].stock,
+  };
+  list[idx] = merged;
+  writeLocalProducts(list);
+  return merged;
+}
+
+export async function deleteProductRecord(slug: string): Promise<boolean> {
+  try {
+    await withDbTimeout(
+      prisma.productRecord.delete({ where: { slug } }),
+      1200
+    );
+    return true;
+  } catch {}
+
+  const list = readLocalProducts();
+  const next = list.filter((p) => p.slug !== slug);
+  if (next.length === list.length) return false;
+  writeLocalProducts(next);
+  return true;
+}
+
+export async function deleteOrderRecord(idOrNumber: string): Promise<boolean> {
+  try {
+    const existing = await withDbTimeout(
+      prisma.order.findFirst({
+        where: { OR: [{ id: idOrNumber }, { number: idOrNumber }] },
+      }),
+      1200
+    );
+    if (existing) {
+      await prisma.order.delete({ where: { id: existing.id } });
+      return true;
+    }
+  } catch {}
+
+  const list = readLocalOrders();
+  const next = list.filter(
+    (o) => o.id !== idOrNumber && o.number !== idOrNumber
+  );
+  if (next.length === list.length) return false;
+  writeLocalOrders(next);
+  return true;
 }

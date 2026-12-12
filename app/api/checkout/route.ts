@@ -7,7 +7,7 @@ import {
   PaymentMethodType,
   updateOrderRecord,
 } from "@/lib/data-store";
-import { createPayPalOrder } from "@/lib/paypal";
+import { createPayPalOrder, isPayPalConfigured } from "@/lib/paypal";
 import { sendAdminOrderAlert, sendEmail } from "@/lib/email";
 import { formatEURFromCents, SITE_INFO } from "@/lib/config";
 
@@ -204,6 +204,16 @@ export async function POST(request: Request) {
     // OPTION B: PAYPAL CHECKOUT
     // ------------------------------------------------------------------
     if (paymentMethod === "paypal") {
+      if (!isPayPalConfigured()) {
+        return NextResponse.json(
+          {
+            error:
+              "Il pagamento PayPal non è ancora attivato con le chiavi live (PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET). Seleziona Bonifico Bancario SEPA o Contrassegno per completare l'ordine.",
+          },
+          { status: 503 }
+        );
+      }
+
       const { order } = await createOrderRecord({
         number: orderNumber,
         email,
@@ -246,6 +256,20 @@ export async function POST(request: Request) {
     // ------------------------------------------------------------------
     // OPTION A: STRIPE (Carte / Apple Pay / Google Pay)
     // ------------------------------------------------------------------
+    const isStripeConfigured =
+      !!process.env.STRIPE_SECRET_KEY &&
+      !process.env.STRIPE_SECRET_KEY.startsWith("sk_test_sample");
+
+    if (!isStripeConfigured) {
+      return NextResponse.json(
+        {
+          error:
+            "Il pagamento con Carta (Stripe) non è ancora attivato con le chiavi live (STRIPE_SECRET_KEY). Seleziona Bonifico Bancario SEPA o Contrassegno per completare l'ordine.",
+        },
+        { status: 503 }
+      );
+    }
+
     const { order } = await createOrderRecord({
       number: orderNumber,
       email,
@@ -260,46 +284,6 @@ export async function POST(request: Request) {
       shippingJson: shipping,
       items: lines,
     });
-
-    const isStripeConfigured =
-      !!process.env.STRIPE_SECRET_KEY &&
-      !process.env.STRIPE_SECRET_KEY.startsWith("sk_test_sample");
-
-    if (!isStripeConfigured) {
-      await updateOrderRecord(order.id, {
-        providerRef: `sim_${order.id}`,
-        paymentStatus: "simulated",
-        status: "PAID",
-        shippingStatus: "PROCESSING",
-      });
-
-      await Promise.allSettled([
-        sendEmail("order_received", {
-          to: email,
-          orderNumber: order.number,
-          items: formattedItems,
-          totalFormatted,
-        }),
-        sendAdminOrderAlert({
-          orderNumber: order.number,
-          totalFormatted,
-          paymentMethod: "Stripe (Modalità Test / Simulazione)",
-          customerName: shipping.fullName || undefined,
-          customerEmail: email,
-          customerPhone: shipping.phone || undefined,
-          shippingAddress: shipping,
-          items: formattedItems,
-          siteUrl,
-        }),
-      ]);
-
-      return NextResponse.json({
-        url: `${siteUrl}/checkout/success?order=${encodeURIComponent(
-          order.number
-        )}&method=stripe&simulated=true`,
-        orderNumber: order.number,
-      });
-    }
 
     const params = new URLSearchParams();
     params.set("mode", "payment");
