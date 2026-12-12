@@ -8,13 +8,14 @@ import {
   Lock,
   ArrowRight,
   ShieldCheck,
-  Check,
   Truck,
-  MessageCircle,
   Building2,
   CreditCard,
+  Loader2,
+  Wallet,
 } from "lucide-react";
 import { useCart } from "./CartProvider";
+import { SITE_INFO } from "@/lib/config";
 
 const ITALIAN_CITIES = [
   { name: "Roma", delay: "Consegna in 24/48h" },
@@ -24,6 +25,7 @@ const ITALIAN_CITIES = [
   { name: "Firenze", delay: "Consegna in 24/48h" },
   { name: "Bologna", delay: "Consegna in 24/48h" },
   { name: "Venezia", delay: "Consegna in 24/48h" },
+  { name: "Treviso", delay: "Consegna in 24h" },
   { name: "Palermo", delay: "Consegna in 48h" },
   { name: "Genova", delay: "Consegna in 24/48h" },
   { name: "Verona", delay: "Consegna in 24/48h" },
@@ -32,15 +34,18 @@ const ITALIAN_CITIES = [
   { name: "Altra città in Italia / UE", delay: "Consegna in 48/72h" },
 ];
 
+type PaymentChoice = "stripe" | "paypal" | "cod" | "bank_transfer";
+
 export default function Checkout() {
   const { items, total, clear, formatPrice } = useCart();
-  const [paymentMethod, setPaymentMethod] = useState<"cod" | "card" | "bank">("cod");
-  const [createAccount, setCreateAccount] = useState(false);
-  const [city, setCity] = useState("Roma");
-  const [submitted, setSubmitted] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentChoice>("stripe");
+  const [city, setCity] = useState("Milano");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Form states
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [postalCode, setPostalCode] = useState("");
@@ -48,69 +53,50 @@ export default function Checkout() {
   const currentCityObj =
     ITALIAN_CITIES.find((c) => c.name === city) || ITALIAN_CITIES[0];
 
-  const handleSubmit = (e: FormEvent) => {
+  const shippingFee = total >= 150 ? 0 : 6.9;
+  const finalTotal = total + shippingFee;
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    clear();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          paymentMethod,
+          shipping: {
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+            address: address.trim(),
+            city,
+            postalCode: postalCode.trim(),
+          },
+          items: items.map((i) => ({
+            slug: i.product.slug,
+            size: i.size,
+            qty: i.qty,
+          })),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data?.url) {
+        setError(data?.error || "Errore durante la creazione dell'ordine.");
+        setSubmitting(false);
+        return;
+      }
+
+      clear();
+      window.location.href = data.url;
+    } catch {
+      setError("Errore di rete. Riprova tra qualche istante.");
+      setSubmitting(false);
+    }
   };
-
-  const paymentText =
-    paymentMethod === "cod"
-      ? "Contrassegno (Pagamento alla consegna)"
-      : paymentMethod === "card"
-      ? "Carta di Credito"
-      : "Bonifico Bancario";
-
-  const whatsappConfirmLink = encodeURIComponent(
-    `Ciao Arkech Atelier, ho appena inoltrato il mio ordine dal sito web.\nNome: ${fullName || "Cliente"}\nCittà: ${city}\nIndirizzo: ${address}\nPagamento: ${paymentText}\nTotale: ${formatPrice(total)}`
-  );
-
-  if (submitted) {
-    return (
-      <main className="checkout-success-view">
-        <div className="success-box-card">
-          <div className="success-icon-badge">
-            <Check size={32} />
-          </div>
-          <p className="section-eyebrow">ORDINE CONFERMATO</p>
-          <h1 className="section-title-serif">Grazie per la tua fiducia</h1>
-          <p className="success-desc">
-            Il tuo ordine è stato registrato con successo nel nostro atelier. Il nostro team preparerà con cura la tua spedizione e ti contatterà per confermare la tracciabilità del pacco.
-          </p>
-
-          <div className="success-order-details">
-            <p>
-              <strong>Destinatario:</strong> {fullName || "Cliente Arkech"}
-            </p>
-            <p>
-              <strong>Città & Tempi:</strong> {city} ({currentCityObj.delay})
-            </p>
-            <p>
-              <strong>Modalità di pagamento:</strong> {paymentText}
-            </p>
-          </div>
-
-          <div className="success-actions-row">
-            <a
-              href={`https://wa.me/393773658005?text=${whatsappConfirmLink}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="success-whatsapp-btn"
-            >
-              <MessageCircle size={18} />
-              <span>Conferma rapidamente su WhatsApp</span>
-            </a>
-
-            <Link href="/" className="checkout-cta-btn">
-              <span>TORNA ALLA HOME</span>
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-        </div>
-      </main>
-    );
-  }
 
   if (!items.length) {
     return (
@@ -166,6 +152,18 @@ export default function Checkout() {
               </div>
 
               <div className="form-field-wrap full-width">
+                <label htmlFor="email">Email (per conferma ordine) *</label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  placeholder="nome@esempio.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div className="form-field-wrap full-width">
                 <label htmlFor="address">Indirizzo e Numero Civico *</label>
                 <input
                   id="address"
@@ -209,25 +207,67 @@ export default function Checkout() {
               <div className="city-delivery-notice">
                 <Truck size={15} className="gold-icon" />
                 <span>
-                  Stima per {city}: <strong>{currentCityObj.delay}</strong> con corriere tracciato.
+                  Stima per {city}: <strong>{currentCityObj.delay}</strong> con
+                  corriere tracciato.
                 </span>
               </div>
-
-              <label className="checkbox-wrap">
-                <input
-                  type="checkbox"
-                  checked={createAccount}
-                  onChange={(e) => setCreateAccount(e.target.checked)}
-                />
-                <span>Crea un account cliente VIP (facoltativo)</span>
-              </label>
             </div>
 
-            {/* Metodo di pagamento */}
+            {/* Metodo di pagamento (same 4 methods as Arkech Beauty) */}
             <div className="form-group-section payment-methods-section">
               <h2 className="form-section-title">Metodo di Pagamento</h2>
 
-              {/* Option 1: COD */}
+              {/* Option 1: Stripe */}
+              <div
+                className={`payment-option-card ${
+                  paymentMethod === "stripe" ? "selected" : ""
+                }`}
+                onClick={() => setPaymentMethod("stripe")}
+              >
+                <div className="option-radio-icon">
+                  {paymentMethod === "stripe" ? (
+                    <CheckCircle2 size={20} className="radio-active" />
+                  ) : (
+                    <Circle size={20} className="radio-inactive" />
+                  )}
+                </div>
+                <div className="option-text-desc">
+                  <span className="option-main-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <CreditCard size={16} />
+                    Carta di Credito / Debito / Apple Pay (Stripe)
+                  </span>
+                  <span className="option-sub-desc">
+                    Transazione sicura e crittografata SSL 256-bit (Visa, Mastercard, Amex, PostePay).
+                  </span>
+                </div>
+              </div>
+
+              {/* Option 2: PayPal */}
+              <div
+                className={`payment-option-card ${
+                  paymentMethod === "paypal" ? "selected" : ""
+                }`}
+                onClick={() => setPaymentMethod("paypal")}
+              >
+                <div className="option-radio-icon">
+                  {paymentMethod === "paypal" ? (
+                    <CheckCircle2 size={20} className="radio-active" />
+                  ) : (
+                    <Circle size={20} className="radio-inactive" />
+                  )}
+                </div>
+                <div className="option-text-desc">
+                  <span className="option-main-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <Wallet size={16} />
+                    PayPal
+                  </span>
+                  <span className="option-sub-desc">
+                    Paga rapidamente con il tuo account PayPal o in 3 rate senza interessi.
+                  </span>
+                </div>
+              </div>
+
+              {/* Option 3: COD */}
               <div
                 className={`payment-option-card ${
                   paymentMethod === "cod" ? "selected" : ""
@@ -251,15 +291,15 @@ export default function Checkout() {
                 </div>
               </div>
 
-              {/* Option 2: Card */}
+              {/* Option 4: Bank transfer */}
               <div
                 className={`payment-option-card ${
-                  paymentMethod === "card" ? "selected" : ""
+                  paymentMethod === "bank_transfer" ? "selected" : ""
                 }`}
-                onClick={() => setPaymentMethod("card")}
+                onClick={() => setPaymentMethod("bank_transfer")}
               >
                 <div className="option-radio-icon">
-                  {paymentMethod === "card" ? (
+                  {paymentMethod === "bank_transfer" ? (
                     <CheckCircle2 size={20} className="radio-active" />
                   ) : (
                     <Circle size={20} className="radio-inactive" />
@@ -267,62 +307,87 @@ export default function Checkout() {
                 </div>
                 <div className="option-text-desc">
                   <span className="option-main-title">
-                    Carta di Credito / Debito / PostePay
+                    Bonifico Bancario SEPA
                   </span>
                   <span className="option-sub-desc">
-                    Transazione sicura e crittografata a 256 bit (Visa, Mastercard, Amex).
+                    Bonifico anticipato con coordinate bancarie ufficiali Arkech di Ahmed Rabih.
                   </span>
                 </div>
               </div>
 
-              {/* Option 3: Bank transfer */}
-              <div
-                className={`payment-option-card ${
-                  paymentMethod === "bank" ? "selected" : ""
-                }`}
-                onClick={() => setPaymentMethod("bank")}
-              >
-                <div className="option-radio-icon">
-                  {paymentMethod === "bank" ? (
-                    <CheckCircle2 size={20} className="radio-active" />
-                  ) : (
-                    <Circle size={20} className="radio-inactive" />
-                  )}
-                </div>
-                <div className="option-text-desc">
-                  <span className="option-main-title">Bonifico Bancario</span>
-                  <span className="option-sub-desc">
-                    Riceverai le coordinate bancarie per il bonifico immediato o ordinario.
-                  </span>
-                </div>
-              </div>
-
-              {paymentMethod === "bank" && (
+              {paymentMethod === "bank_transfer" && (
                 <div className="bank-details-box">
                   <div className="bank-header-line">
                     <Building2 size={16} />
-                    <span>Coordinate Bancarie ARKECH ATELIER</span>
+                    <span>Coordinate Bancarie Ufficiali</span>
                   </div>
-                  <p><strong>Beneficiario:</strong> ARKECH ATELIER</p>
-                  <p><strong>IBAN:</strong> IT60 X054 2811 1010 0000 0123 456</p>
-                  <p><strong>Causale:</strong> Inserisci il tuo Nome e Cognome</p>
+                  <p>
+                    <strong>Beneficiario:</strong>{" "}
+                    {SITE_INFO.bankDetails.beneficiary}
+                  </p>
+                  <p>
+                    <strong>IBAN:</strong>{" "}
+                    <code>{SITE_INFO.bankDetails.iban}</code>
+                  </p>
+                  <p>
+                    <strong>P.IVA:</strong> {SITE_INFO.vatNumber}
+                  </p>
+                  <p>
+                    <strong>Causale:</strong> Numero ordine + Nome e Cognome
+                  </p>
                   <p className="bank-instructions">
-                    L&apos;ordine verrà elaborato non appena ricevuto l&apos;accredito o la ricevuta del bonifico via WhatsApp.
+                    L&apos;ordine verrà elaborato non appena ricevuto l&apos;accredito o la ricevuta del bonifico via email ({SITE_INFO.email}) o WhatsApp ({SITE_INFO.whatsappNumber}).
                   </p>
                 </div>
               )}
             </div>
 
+            {error && (
+              <div
+                style={{
+                  background: "#fef2f2",
+                  border: "1px solid #fecaca",
+                  color: "#b91c1c",
+                  padding: "12px 16px",
+                  borderRadius: "6px",
+                  fontSize: "13px",
+                  marginBottom: "16px",
+                }}
+              >
+                {error}
+              </div>
+            )}
+
             {/* Confirm CTA */}
-            <button type="submit" className="confirm-order-btn">
-              <span>CONFERMA L&apos;ORDINE</span>
-              <ArrowRight size={17} />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="confirm-order-btn"
+              style={{ opacity: submitting ? 0.75 : 1 }}
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" />
+                  <span>ELABORAZIONE ORDINE...</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    {paymentMethod === "stripe"
+                      ? "PROCEDI AL PAGAMENTO STRIPE"
+                      : paymentMethod === "paypal"
+                      ? "PROCEDI CON PAYPAL"
+                      : "CONFERMA L'ORDINE"}
+                  </span>
+                  <ArrowRight size={17} />
+                </>
+              )}
             </button>
 
             {/* Security note */}
             <div className="security-notice">
               <Lock size={15} />
-              <span>I tuoi dati personali sono protetti e crittografati</span>
+              <span>I tuoi dati personali sono protetti e crittografati SSL 256-bit</span>
             </div>
           </div>
 
@@ -359,14 +424,16 @@ export default function Checkout() {
 
             <div className="summary-row">
               <span className="summary-label">Spedizione</span>
-              <span className="summary-value green-text">Gratuita</span>
+              <span className={`summary-value ${shippingFee === 0 ? "green-text" : ""}`}>
+                {shippingFee === 0 ? "Gratuita" : formatPrice(shippingFee)}
+              </span>
             </div>
 
             <div className="summary-divider" />
 
             <div className="summary-row total-row">
               <span className="summary-total-label">Totale</span>
-              <span className="summary-total-value">{formatPrice(total)}</span>
+              <span className="summary-total-value">{formatPrice(finalTotal)}</span>
             </div>
 
             <div className="checkout-trust-badge">

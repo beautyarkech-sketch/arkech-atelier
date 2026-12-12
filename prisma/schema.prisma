@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  passwordHash String?
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model ProductRecord {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  subtitle    String?
+  priceCents  Int
+  category    String
+  gender      String
+  collection  String
+  color       String?
+  image       String
+  description String
+  sizes       String[]    @default([])
+  badge       String?
+  stock       Int         @default(25)
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Order {
+  id                      String      @id @default(cuid())
+  number                  String      @unique
+  userId                  String?
+  user                    User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status                  OrderStatus @default(PENDING)
+  shippingStatus          String      @default("PENDING")
+  trackingNumber          String?
+  carrier                 String?
+  notes                   String?
+  currency                String      @default("EUR")
+  subtotalCents           Int
+  shippingCents           Int
+  discountCents           Int         @default(0)
+  totalCents              Int
+  email                   String
+  shippingJson            Json
+  paymentMethod           String      @default("cod")
+  stripeCheckoutSessionId String?
+  stockDecremented        Boolean     @default(false)
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+  items                   OrderItem[]
+  payment                 Payment?
+}
+
+model OrderItem {
+  id             String         @id @default(cuid())
+  orderId        String
+  productId      String?
+  productSlug    String
+  nameSnapshot   String
+  size           String         @default("UNICA")
+  quantity       Int
+  unitPriceCents Int
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        ProductRecord? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  provider    String
+  providerRef String?
+  status      String
+  amountCents Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model ProcessedWebhook {
+  id          String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
